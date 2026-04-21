@@ -1,0 +1,41 @@
+# ── Terraform ────────────────────────────────────────────────────────────────
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfstate.*.backup
+terraform.tfvars          # contiene emails/secretos → nunca al repo
+*.auto.tfvars
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+infra/build/              # zips generados por archive_file
+
+# ── Node.js / Lambda ─────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log
+.npm
+.yarn/cache
+.pnp.*
+*.tgz
+
+# ── k6 ───────────────────────────────────────────────────────────────────────
+k6-summary.json
+k6-results/
+*.k6.log
+
+# ── Sistema operativo ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# ── IDEs ─────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo

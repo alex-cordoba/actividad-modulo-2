@@ -1,0 +1,8 @@
+{
+  "name": "vehicle-events-processor",
+  "version": "1.0.0",
+  "description": "SQS consumer that logs emergencies to DynamoDB and sends email via SES",
+  "main": "index.js",
+  "type": "commonjs",
+  "dependencies": {}
+}

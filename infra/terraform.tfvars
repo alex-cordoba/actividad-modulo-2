@@ -1,0 +1,5 @@
+aws_region            = "us-east-2"
+environment           = "prod"
+project_name          = "vehicle-events"
+alert_email_sender    = "alexandercordoba.dev@gmail.com"
+alert_email_recipient = "alexander.jorge.cordoba@gmail.com"
