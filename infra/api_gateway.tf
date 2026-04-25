@@ -128,7 +128,7 @@ resource "aws_api_gateway_method_settings" "throttle" {
 
   settings {
     throttling_rate_limit  = var.api_rate_limit
-    throttling_burst_limit = 5000
+    throttling_burst_limit = 2000
     metrics_enabled        = true
   }
 }

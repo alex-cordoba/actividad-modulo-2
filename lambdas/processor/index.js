@@ -1,5 +1,5 @@
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const { DynamoDBDocumentClient, PutCommand } = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, PutCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 const { SESClient, SendEmailCommand } = require('@aws-sdk/client-ses');
 
 const region = process.env.AWS_REGION_TARGET || process.env.AWS_REGION;
@@ -7,20 +7,38 @@ const TABLE = process.env.DYNAMODB_TABLE;
 const SENDER = process.env.SES_SENDER;
 const RECIPIENT = process.env.SES_RECIPIENT;
 
+// Single counter item shared across all Lambda invocations.
+// Atomic ADD updates guarantee no lost increments under concurrency.
+const STATS_PK = '__STATS__';
+const STATS_SK = 'counters';
+
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({ region }));
 const ses = new SESClient({ region });
 
-async function logEvent({ vehiclePlate, eventType, timestamp, extra = {} }) {
+async function putItem(item) {
   await ddb.send(new PutCommand({
     TableName: TABLE,
-    Item: {
-      vehicle_plate: vehiclePlate,
-      timestamp_event: `${timestamp}#${eventType}`,
-      event_type: eventType,
-      timestamp,
-      ...extra,
-    },
+    Item: item,
   }));
+}
+
+async function incrementCounter(eventType) {
+  const attrName = eventType === 'Emergency'
+    ? 'total_emergency_events'
+    : 'total_position_events';
+
+  const result = await ddb.send(new UpdateCommand({
+    TableName: TABLE,
+    Key: { vehicle_plate: STATS_PK, timestamp_event: STATS_SK },
+    UpdateExpression: `ADD ${attrName} :one`,
+    ExpressionAttributeValues: { ':one': 1 },
+    ReturnValues: 'ALL_NEW',
+  }));
+
+  return {
+    total_emergency_events: Number(result.Attributes?.total_emergency_events ?? 0),
+    total_position_events: Number(result.Attributes?.total_position_events ?? 0),
+  };
 }
 
 async function sendEmergencyEmail(event) {
@@ -49,51 +67,60 @@ async function sendEmergencyEmail(event) {
 async function processRecord(record) {
   const event = JSON.parse(record.body);
 
+  // SentTimestamp = moment API Gateway called SendMessage on SQS.
+  // Server-side proxy for "API Gateway received request".
+  const sqsSentEpochMs = Number(record.attributes?.SentTimestamp);
+  const apiGwReceivedAt = new Date(sqsSentEpochMs).toISOString();
+
+  // Increment global counter atomically for every processed record.
+  const totals = await incrementCounter(event.type);
+
   if (event.type !== 'Emergency') {
     return;
   }
 
-  const receivedAt = new Date().toISOString();
-  await logEvent({
-    vehiclePlate: event.vehicle_plate,
-    eventType: 'EMERGENCY_RECEIVED',
-    timestamp: receivedAt,
-    extra: {
-      coordinates: event.coordinates,
-      status: event.status,
-    },
-  });
-
   const messageId = await sendEmergencyEmail(event);
-  const sentAt = new Date().toISOString();
+  const sesEmailSentAt = new Date().toISOString();
 
-  await logEvent({
-    vehiclePlate: event.vehicle_plate,
-    eventType: 'EMAIL_SENT',
-    timestamp: sentAt,
-    extra: {
-      ses_message_id: messageId,
-      received_at: receivedAt,
-      latency_ms: new Date(sentAt) - new Date(receivedAt),
-    },
+  await putItem({
+    vehicle_plate: event.vehicle_plate,
+    timestamp_event: apiGwReceivedAt,
+    event_type: 'EMERGENCY_PROCESSED',
+    coordinates: event.coordinates,
+    ses_email_sent_at: sesEmailSentAt,
+    ses_message_id: messageId,
+    total_emergency_events: totals.total_emergency_events,
+    total_position_events: totals.total_position_events,
   });
 
   console.log(JSON.stringify({
     level: 'info',
     message: 'emergency_processed',
     vehicle_plate: event.vehicle_plate,
-    received_at: receivedAt,
-    sent_at: sentAt,
+    api_gw_received_at: apiGwReceivedAt,
+    ses_email_sent_at: sesEmailSentAt,
     ses_message_id: messageId,
+    total_emergency_events: totals.total_emergency_events,
+    total_position_events: totals.total_position_events,
   }));
 }
 
 exports.handler = async (sqsEvent) => {
   const batchItemFailures = [];
 
-  await Promise.all(sqsEvent.Records.map(async (record) => {
+  await Promise.allSettled(sqsEvent.Records.map(async (record) => {
     try {
       await processRecord(record);
+
+      const event = JSON.parse(record.body);
+      console.log(JSON.stringify({
+        level: 'info',
+        message: 'request_processed',
+        type: event.type,
+        vehicle_plate: event.vehicle_plate,
+        messageId: record.messageId,
+        processed_at: new Date().toISOString(),
+      }));
     } catch (err) {
       console.error(JSON.stringify({
         level: 'error',

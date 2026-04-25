@@ -45,7 +45,8 @@ resource "aws_iam_role_policy" "processor_permissions" {
       {
         Effect = "Allow"
         Action = [
-          "dynamodb:PutItem"
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem"
         ]
         Resource = aws_dynamodb_table.event_logs.arn
       },
