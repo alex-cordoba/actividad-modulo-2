@@ -7,7 +7,9 @@ El sistema implementa una arquitectura event-driven asíncrona desplegada en AWS
 -----------------------
 ## 1. API Gateway
 
-Se eligió Amazon API Gateway como punto único de entrada del sistema. Esta decisión responde principalmente a la necesidad de centralizar ciertas responsabilidades como el control de tráfico, en un solo componente, desacoplando a los usuarios (vehículos en este caso) de la implementación interna del backend. El API Gateway permite implementar el requerimiento no funcional relacionado a la tasa de peticiones máxima, mediante su mecanismo nativo de Token Bucket, asociado al atributo de calidad de disponibilidad. Adicionalmente, aporta a la seguridad al ser el único punto de exposición pública, y a la modificabilidad al permitir cambios en políticas de tráfico sin tocar el backend.
+Se eligió Amazon API Gateway como punto único de entrada del sistema. Esta decisión responde principalmente a la necesidad de centralizar ciertas responsabilidades como el control de tráfico, en un solo componente, desacoplando a los usuarios (vehículos en este caso) de la implementación interna del backend. El API Gateway permite implementar el requerimiento no funcional relacionado a la tasa de peticiones máxima, mediante su mecanismo nativo de Token Bucket, asociado al atributo de calidad de disponibilidad. Adicionalmente, aporta a la modificabilidad al permitir cambios en políticas de tráfico sin tocar el backend.
+
+> **Nota sobre autenticación:** El endpoint está configurado con `authorization = "NONE"`, lo que significa que es públicamente accesible sin credenciales. Esta decisión es aceptable en el contexto del reto (simulación con k6), donde no se requiere autenticar vehículos. La seguridad del sistema se aplica en la capa interna: IAM Roles con mínimo privilegio controlan el acceso entre API Gateway, SQS, Lambda, DynamoDB y SES. En un entorno productivo real se debería incorporar un mecanismo de autenticación (API Key, Cognito o mTLS) en este punto de entrada.
 
 ```mermaid
 flowchart TD
