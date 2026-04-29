@@ -106,7 +106,7 @@ Se inserta SQS entre API Gateway y Lambda para desacoplar la ingesta del procesa
 #### 6.3 Tolerancia a fallos mediante reintentos y aislamiento (disponibilidad: recuperación).
 Se implementan mecanismos de retry, DLQ y manejo parcial de fallos. VisibilityTimeout permite que los mensajes no confirmados vuelvan a estar disponibles; maxReceiveCount limita los reintentos antes de enviar el mensaje a la DLQ; y ReportBatchItemFailures permite confirmar los mensajes exitosos dentro de un batch aunque uno falle. Esto habilita recuperación automática y degradación controlada.
 #### 6.4 Procesamiento concurrente dentro del batch (rendimiento)
-La Lambda procesa los registros del batch en paralelo con Promise.all(), aprovechando la concurrencia para aumentar el throughput. Esta táctica reduce el tiempo total de ejecución sin exceder el límite de instancias disponibles.
+La Lambda procesa los registros del batch en paralelo con Promise.allSettled(), aprovechando la concurrencia para aumentar el throughput. Esta táctica reduce el tiempo total de ejecución sin exceder el límite de instancias disponibles.
 #### 6.5 Eliminación de intermediarios (rendimiento y eficiencia de recursos)
 API Gateway se integra directamente con SQS mediante una integración de servicio AWS, evitando un Lambda intermedio en la ruta de ingesta. Con esto se reduce latencia, se elimina un cuello de botella y se reserva la concurrencia de Lambda para el procesamiento real.
 #### 6.6 Monitoreo y medición de latencia (disponibilidad: detección / operabilidad)
@@ -140,7 +140,7 @@ flowchart TD
 
     subgraph PERSIST["  💾 CAPA DE PERSISTENCIA & OBSERVABILIDAD  "]
         direction LR
-        DDB[("🗃️ DynamoDB\nTimestamps de negocio")]
+        DDB[("🗃️ DynamoDB\nCoordenadas · ses_email_sent_at · contadores atómicos")]
         CW["📋 CloudWatch Logs\nTrazas operacionales"]
     end
 
