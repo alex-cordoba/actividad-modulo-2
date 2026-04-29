@@ -92,7 +92,7 @@ Aunque la confiabilidad es el atributo principal, otros atributos de calidad fue
 | **Confiabilidad** | Dead Letter Queue (DLQ) | Los mensajes que fallan tres veces son aislados, evitando pérdida de datos y loops infinitos. | 🔴 Alto |
 | **Disponibilidad** | Recuperación ante fallas vía DLQ | Los mensajes fallidos no interrumpen el flujo operativo; quedan retenidos para análisis manual y permiten continuidad del sistema. | 🟠 Medio-Alto |
 | **Desempeño** | Procesamiento paralelo de batches en Lambda | La ejecución en paralelo garantiza que la entrega de correos se mantenga dentro del rango de tiempo requerido. | 🟠 Medio-Alto |
-| **Seguridad** | IAM con mínimo privilegio + IAM Roles para SES | Se eliminan credenciales expuestas y se restringe el acceso solo a lo estrictamente necesario para cada componente. | 🟡 Medio |
+| **Seguridad** | IAM con mínimo privilegio + IAM Roles para SES | Se eliminan credenciales expuestas y se restringe el acceso interno entre componentes (SQS, Lambda, DynamoDB, SES) usando IAM Roles con mínimo privilegio. El endpoint público de API Gateway opera sin autenticación, decisión aceptable en el contexto del reto. | 🟡 Medio |
 | **Observabilidad** | Logs estructurados con timestamps en CloudWatch | Permite trazabilidad completa de eventos `Emergency` y envíos de correo, cumpliendo el requerimiento explícito de auditoría. | 🟡 Medio |
 
 > **Nota:** El nivel de impacto refleja la criticidad del atributo dentro de la arquitectura descrita, siendo la **confiabilidad** el atributo principal que guía las decisiones de diseño.
